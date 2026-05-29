@@ -10,8 +10,6 @@
 #include <time.h>
 #include <stdbool.h>
 #include <string.h>
-#include <allegro5/allegro_audio.h>
-#include <allegro5/allegro_acodec.h>
 
 #define OFFSET_X 489
 #define OFFSET_Y 69
@@ -52,7 +50,7 @@ typedef enum {
 typedef struct {
     Posicao pos;
     Direcao direcao;
-} Segmento;
+}Segmento;
 
 typedef struct {
     Segmento* corpo;
@@ -70,7 +68,7 @@ typedef struct {
 
 //variáveis;
 Cobra cobra;
-Cobra* c = &cobra;;
+Cobra* c = &cobra;
 int mapa[LINHAS][COLUNAS];
 bool game_over = false;
 bool rodando = true;
@@ -84,6 +82,8 @@ int espessura = 3;
 char nome_jogador[16] = "";
 int tamanho_nome = 0;
 Jogador rank[MAX_RANK];
+int encontrado = 0;
+int total;
 
 void mover_cobra() {
     //move o corpo;
@@ -126,7 +126,7 @@ void spwan_maca() {
     } while (em_cima);
 }
 
-void atualizar_jogo(ALLEGRO_SAMPLE* cobra_comendo) {
+void atualizar_jogo() {
 
     // colisão com corpo;
     for (int i = 1; i < c->tamanho; i++) {
@@ -139,8 +139,6 @@ void atualizar_jogo(ALLEGRO_SAMPLE* cobra_comendo) {
     if (c->corpo[0].pos.x == maca.x && c->corpo[0].pos.y == maca.y) {
         cobra.crescer++;
         macas_comidas++;
-
-        al_play_sample(cobra_comendo, 1.0, 0.0, 1.0, ALLEGRO_PLAYMODE_ONCE, NULL);
 
         spwan_maca();
     }
@@ -311,21 +309,38 @@ void salvar_ranking(Jogador rank[]) {
     fclose(file);
 }
 
+int busca_linear(Jogador rank[], char nome[]) {
+
+    for (int i = 0; i < MAX_RANK; i++) {
+
+        if (strcmp(rank[i].nome, nome) == 0) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
 void atualizar_ranking(Jogador rank[], char nome[], int pontuacao) {
 
     Jogador novo;
 
-    strcpy(novo.nome, nome);
-    novo.melhor_pontuacao = pontuacao;
+    int posicao = busca_linear(rank, nome);
 
-    // coloca na última posição
-    rank[MAX_RANK - 1] = novo;
+    if (posicao != -1) {
+        if (pontuacao > rank[posicao].melhor_pontuacao) {
+            rank[posicao].melhor_pontuacao = pontuacao;
+        }
+    }
+    else {
+        strcpy(novo.nome, nome);
+        novo.melhor_pontuacao = pontuacao;
+        rank[MAX_RANK - 1] = novo;
+    }
 
-    // ordena do maior para o menor
+    //Selection Sort
     for (int i = 0; i < MAX_RANK - 1; i++) {
-
         for (int j = i + 1; j < MAX_RANK; j++) {
-
             if (rank[j].melhor_pontuacao > rank[i].melhor_pontuacao) {
 
                 Jogador temp = rank[i];
@@ -344,9 +359,6 @@ int main() {
     al_init_primitives_addon();
     al_install_keyboard();
     al_init_ttf_addon();
-    al_install_audio();
-    al_init_acodec_addon();
-    al_reserve_samples(10);
 
     al_set_new_display_flags(ALLEGRO_FULLSCREEN_WINDOW);
     ALLEGRO_DISPLAY* display = al_create_display(0, 0);
@@ -371,18 +383,7 @@ int main() {
         return -1;
     }
 
-    ALLEGRO_SAMPLE* musica_de_fundo = al_load_sample("assets/musica_de_fundo.mp3");
-    ALLEGRO_SAMPLE* cobra_comendo = al_load_sample("assets/cobra_comendo.mp3");
-
-    if (!musica_de_fundo || !cobra_comendo) {
-        printf("Erro ao carregar o som!\n");
-        return -1;
-    }
-
-    al_play_sample(musica_de_fundo, 1.0, 0.0, 1.0, ALLEGRO_PLAYMODE_LOOP, NULL);
-
     c->tamanho = 3;
-
 
     c->corpo = (Segmento*)malloc(MAX_COBRA * sizeof(Segmento));
     if (!c->corpo) return -1;
@@ -463,7 +464,7 @@ int main() {
             if (estado == JOGANDO && !game_over) {
 
                 mover_cobra();
-                atualizar_jogo(cobra_comendo);
+                atualizar_jogo();
                 crescer_cobra();
 
                 if (macas_comidas % 5 == 0 && macas_comidas != 0 && macas_comidas != ultimo_aumento && cobra.velocidade < 10.0) {
@@ -626,10 +627,10 @@ int main() {
 
                         else {
 
-                            if (atual.x < anterior.x) parte = corpo_direita;
-                            else if (atual.x > anterior.x) parte = corpo_esquerda;
-                            else if (atual.y < anterior.y) parte = corpo_baixo;
-                            else if (atual.y > anterior.y) parte = corpo_cima;
+                            if (atual.x < anterior.x) parte = corpo_esquerda;
+                            else if (atual.x > anterior.x) parte = corpo_direita;
+                            else if (atual.y < anterior.y) parte = corpo_cima;
+                            else if (atual.y > anterior.y) parte = corpo_baixo;
                         }
                     }
 
